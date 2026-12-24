@@ -7,7 +7,9 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#050914">
-<title>לוח כדורגל – עושים כוחות</title>
+<title>טורניר 2026 – כיתה ו'2</title>
+<meta property="og:title" content="🏆 טורניר 2026 – כיתה ו'2">
+<meta property="og:description" content="עושים כוחות: מוסיפים שחקנים, מחלקים לקבוצות ושולחים לחברים ⚽">
 <meta name="claude:search" content="A Hebrew soccer team board. Add players, split them into two teams, drag them on a drawn pitch, pick formations, draw tactic arrows and copy a link that carries the lineup. לוח כוחות לכדורגל.">
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -19,6 +21,12 @@ button,input,textarea{font:inherit;color:inherit}
 button{border:0;cursor:pointer;background:none}
 button:active{transform:scale(.95)}
 [hidden]{display:none!important}
+.title{font-size:15px;font-weight:900;text-align:center;margin-bottom:8px;color:var(--gold);line-height:1.3}
+.sent{display:flex;align-items:center;gap:6px;margin-bottom:8px;padding:5px 6px;padding-inline-start:10px;border-radius:14px;background:rgba(255,210,63,.14);border:1px solid rgba(255,210,63,.45)}
+.sent span{flex:1;min-width:0;font-size:12px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sent .btn{padding:6px 9px;font-size:12px;white-space:nowrap;border-radius:10px}
+body.shared #pitch{--extra:50px}
+@media (max-width:350px){.sent span{display:none}.sent .btn{flex:1}.sent #fold{flex:0}}
 .app{max-width:480px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 12px calc(96px + env(safe-area-inset-bottom))}
 .score{display:grid;grid-template-columns:1fr auto 1fr;align-items:stretch;gap:8px;margin-bottom:10px}
 .team{border-radius:16px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid var(--line);min-width:0}
@@ -37,18 +45,19 @@ button:active{transform:scale(.95)}
 .btn.danger{color:#ff8aa6;border-color:rgba(255,61,110,.45)}
 .btn.on{background:var(--gold);color:#201800;border-color:var(--gold)}
 .btn:disabled{opacity:.35}
-#pitch{position:relative;aspect-ratio:3/4;width:min(100%,max(270px,calc((100dvh - 264px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*.75)));margin:0 auto;border-radius:22px;overflow:hidden;user-select:none;-webkit-user-select:none;
+#pitch{position:relative;aspect-ratio:3/4;width:min(100%,max(220px,calc((100dvh - 290px - var(--extra,0px) - env(safe-area-inset-top) - env(safe-area-inset-bottom))*.75)));margin:0 auto;border-radius:22px;overflow:hidden;user-select:none;-webkit-user-select:none;
   box-shadow:0 24px 50px -16px #000,0 0 0 1px rgba(255,255,255,.14),0 0 44px -8px rgba(80,255,150,.28)}
 #pitch>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 #pitch.drawing{touch-action:none;cursor:crosshair;outline:3px solid var(--gold)}
 #pitch.drawing .tok,#pitch.drawing #ball{pointer-events:none}
-.tok{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;touch-action:none;cursor:grab;z-index:3}
+.tok{position:absolute;transform:translate(-50%,-50%) scale(var(--s,1));display:flex;flex-direction:column;align-items:center;touch-action:none;cursor:grab;z-index:3}
 .tok svg{display:block;overflow:visible;transition:transform .15s}
 .tok .nm{background:rgba(4,8,20,.9);border:1.5px solid var(--c);border-radius:99px;padding:0 7px;font-size:10.5px;font-weight:900;white-space:nowrap;max-width:88px;overflow:hidden;text-overflow:ellipsis;line-height:1.45;margin-top:-2px}
 .tok .rl{position:absolute;bottom:14px;inset-inline-start:calc(50% + 9px);white-space:nowrap;font-size:8px;font-weight:900;background:rgba(4,8,20,.85);border-radius:99px;padding:0 4px;line-height:1.5}
 .tok.drag{z-index:20}.tok.drag svg{transform:scale(1.22) translateY(-5px);filter:drop-shadow(0 12px 8px rgba(0,0,0,.55))}
 .tok.pop{animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
 @keyframes pop{from{transform:translate(-50%,-50%) scale(.2);opacity:0}}
+.plain .tok .rl{display:none}
 .tok.move,#ball.move{transition:left .6s cubic-bezier(.3,1.25,.4,1),top .6s cubic-bezier(.3,1.25,.4,1)}
 #ball{position:absolute;width:7.5%;aspect-ratio:1;transform:translate(-50%,-50%);z-index:5;touch-action:none;cursor:grab;filter:drop-shadow(0 5px 4px rgba(0,0,0,.6))}
 #ball svg{width:100%;height:100%;display:block}
@@ -100,17 +109,19 @@ nav button.on{color:#fff;background:rgba(255,255,255,.09)}
 </head>
 <body>
 <div class="app">
+  <h1 class="title">🏆 טורניר 2026 · כיתה ו'2</h1>
   <div class="score">
     <div class="team A"><input id="nameA" maxlength="14" aria-label="שם הקבוצה הכחולה"><b id="countA">0</b></div>
     <div class="vs">VS</div>
     <div class="team B"><input id="nameB" maxlength="14" aria-label="שם הקבוצה האדומה"><b id="countB">0</b></div>
   </div>
 
-  <div class="banner" id="banner" hidden>
-    <b>👀 אלה הכוחות ששלחו לך</b><br>אפשר לשנות ולמחוק חופשי. הקישור לא משתנה, ובכניסה מחדש הכל חוזר.
-    <div class="row"><button class="btn" id="restore">↺ חזור למקור</button><button class="btn" id="keep">💾 שמור כלוח שלי</button></div>
+  <div class="sent" id="banner" hidden>
+    <span>👀 קיבלת כוחות</span>
+    <button class="btn" id="restore">↺ כמו ששלחו</button>
+    <button class="btn primary" id="keep">✏️ לעשות שלי</button>
+    <button class="btn" id="fold" aria-label="סגור">✕</button>
   </div>
-
   <main id="tabPitch">
     <div class="seg" id="seg"><button data-half="0">מחצית 1</button><button data-half="1">מחצית 2</button><button data-half="both">⚔️ שתיהן</button></div>
     <div id="both" hidden></div>
@@ -344,9 +355,10 @@ function loadMine() {
    so opening the link again always shows what was sent. */
 let linked = decode(location.hash);
 let shared = !!linked;
-let state = linked || loadMine();
+let state = linked ? structuredClone(linked) : loadMine();
 let history_ = [];
 let drawing = false;
+let folded = false;
 let both = false;
 
 const save = () => { if (!shared) try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
@@ -355,7 +367,7 @@ function change(fn, opts) { snapshot(); fn(); save(); render(opts); }
 const shareUrl = () => location.href.split('#')[0] + '#k' + encode(state) + (access ? '.' + access : '');
 function syncLinks() {
   $('url').value = shareUrl();
-  $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(`⚽ הכוחות מוכנים! ${state.names[0]} נגד ${state.names[1]}\n${shareUrl()}`);
+  $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(`🏆 הכנת כוחות לטורניר 2026 – כיתה ו'2 ⚽\n${shareUrl()}`);
 }
 
 /* ---------- sound, haptics, fun ---------- */
@@ -449,7 +461,8 @@ function render(opts = {}) {
     if (document.activeElement !== $('name'+t)) $('name'+t).value = state.names[i];
     $('count'+t).textContent = state.kids.filter(k => k.team === t && k.onPitch).length;
   });
-  $('banner').hidden = !shared;
+  $('banner').hidden = !shared || folded;
+  document.body.classList.toggle('shared', shared && !folded);
   $('undo').disabled = !history_.length;
   $('draw').classList.toggle('on', drawing);
   $('pitch').classList.toggle('drawing', drawing);
@@ -463,6 +476,9 @@ function render(opts = {}) {
   const most = Math.max(...['A','B'].map(t => state.kids.filter(k => k.team === t && k.onPitch).length));
   const size = state.playerSize * (most > 11 ? .72 : most > 7 ? .86 : 1);
   $('pitch').classList.toggle('crowded', most > 11);
+  /* players shrink with a small pitch; a role tag shows only once roles differ */
+  $('pitch').style.setProperty('--s', Math.max(.85, Math.min(1, ($('pitch').clientWidth || 340) / 310)));
+  $('pitch').classList.toggle('plain', new Set(state.kids.map(k => k.role)).size < 2);
 
   const layer = $('players');
   const old = new Map([...layer.children].map(e => [e.dataset.id, e]));
@@ -939,14 +955,32 @@ $('fresh').onclick = () => ask('להתחיל כוחות חדשים?', 'יאלל�
 $('copy').onclick = copy;
 $('image').onclick = shareImage;
 $('restore').onclick = () => { both = false; change(() => state = structuredClone(linked), {glide:true}); toast('חזר למה ששלחו לך'); };
-$('keep').onclick = () => {
+$('fold').onclick = () => { folded = true; render(); };
+/* from here on the board is this person's own: it is saved, and a refresh no longer goes back to what was sent */
+function makeMine(board) {
   const go = () => {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { return toast('הדפדפן לא מאפשר לשמור'); }
-    shared = false; render(); toast('נשמר 💾');
+    try { localStorage.setItem(KEY, JSON.stringify(board)); } catch { return toast('הדפדפן לא מאפשר לשמור'); }
+    state = board; shared = false; history_ = [];
+    history.replaceState(null, '', location.pathname + location.search);
+    both = false; tab('Pitch'); toast('עכשיו זה הלוח שלך 💪');
   };
-  loadMine().kids.length ? ask('יש לך כבר לוח שמור. להחליף אותו?', 'החלף', go) : go();
+  loadMine().kids.length ? ask('יש לך כבר לוח שמור בטלפון. להחליף אותו?', 'החלף', go) : go();
+}
+$('keep').onclick = () => {
+  openSheet(`<h3 style="margin-bottom:12px">איך להתחיל את הלוח שלך?</h3>
+    <div class="row"><button class="btn primary" style="width:100%" data-from="these">⚽ להמשיך מהכוחות האלה</button>
+    <button class="btn" style="width:100%" data-from="zero">✨ להתחיל מאפס</button>
+    <button class="btn" style="width:100%" data-from="">ביטול</button></div>`);
+  $('sheet').onclick = e => {
+    const from = e.target.closest('[data-from]')?.dataset.from;
+    if (from === undefined) return;
+    closeSheet();
+    if (from) makeMine(from === 'these' ? structuredClone(state) : blank());
+  };
 };
+
 addEventListener('hashchange', () => location.reload());
+addEventListener('resize', () => { if ($('field')?.firstChild) render(); });
 
 unlocked().then(ok => {
   if (!ok) {
