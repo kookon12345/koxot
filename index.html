@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#050914">
 <title>לוח כדורגל – עושים כוחות</title>
 <meta name="claude:search" content="A Hebrew soccer team board. Add players, split them into two teams, drag them on a drawn pitch, pick formations, draw tactic arrows and copy a link that carries the lineup. לוח כוחות לכדורגל.">
@@ -84,6 +87,8 @@ nav button.on{color:#fff;background:rgba(255,255,255,.09)}
 .dot{width:35px;height:35px;border-radius:50%;border:2px solid rgba(255,255,255,.25)}
 .dot.on{border-color:#fff;box-shadow:0 0 0 3px var(--a)}
 .head{display:flex;align-items:center;gap:12px}
+.locked{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:10px}
+.locked b{font-size:56px}
 #toast{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:60;background:#fff;color:#0a1124;font-weight:900;font-size:13px;border-radius:99px;padding:9px 18px;box-shadow:0 12px 30px #000a;white-space:nowrap;max-width:92vw;pointer-events:none}
 .conf{position:fixed;top:-14px;width:8px;height:14px;z-index:55;pointer-events:none;animation:fall 1.6s ease-in forwards}
 @keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
@@ -187,6 +192,16 @@ const blank = () => ({playerSize:34, ball:{x:50, y:50}, names:['ו\' 2', 'קבו
 const uid = () => 'k' + Math.random().toString(36).slice(2, 10);
 
 /* every value from a link or from storage is checked before it reaches the page */
+function cleanText(v, max) {
+  let out = '';
+  for (const c of String(v ?? '')) {
+    const n = c.codePointAt(0);
+    if (n < 32 || (n >= 127 && n < 160) || (n >= 0xd800 && n <= 0xdfff) || n === 0xfffe || n === 0xffff) continue;
+    if (out.length + c.length > max) break;
+    out += c;
+  }
+  return out;
+}
 function cleanSpot(k) {
   return {team: k.team === 'B' ? 'B' : 'A', role: Object.hasOwn(ROLES, k.role) ? k.role : 'midfielder',
     onPitch: !!k.onPitch, x: clamp(k.x, 7, 93), y: clamp(k.y, 6, 94)};
@@ -195,7 +210,7 @@ function cleanKid(k) {
   return {
     ...cleanSpot(k), alt: cleanSpot(k.alt || k),
     id: typeof k.id === 'string' && /^[\w-]{1,40}$/.test(k.id) ? k.id : uid(),
-    name: String(k.name || '').slice(0, 16),
+    name: cleanText(k.name, 16),
     hairColor: HAIR.includes(k.hairColor) ? k.hairColor : HAIR[0],
     hairStyle: Object.hasOwn(STYLES, k.hairStyle) ? k.hairStyle : 'short',
     skinColor: SKIN.includes(k.skinColor) ? k.skinColor : SKIN[1],
@@ -211,10 +226,27 @@ function clean(s) {
     altBall: cleanBall(s.altBall), altArrows: cleanArrows(s.altArrows), altFlipped: !!s.altFlipped,
     playerSize: clamp(s.playerSize || d.playerSize, 28, 52),
     ball: cleanBall(s.ball),
-    names: d.names.map((n, i) => String(s.names?.[i] || n).slice(0, 14)),
+    names: d.names.map((n, i) => cleanText(s.names?.[i], 14) || n),
     arrows: cleanArrows(s.arrows),
     kids: (Array.isArray(s.kids) ? s.kids : []).slice(0, 60).map(cleanKid)
   };
+}
+/* Empty: every link works. To cancel all links, put here the SHA-256 (hex) of a new secret key.
+   From then on only addresses ending in .<key> open. The key itself is never written in this file. */
+const LOCK = '';
+const ACCESS = 'koxot_access';
+let access = '';
+async function unlocked() {
+  if (!LOCK) return true;
+  let stored = ''; try { stored = localStorage.getItem(ACCESS) || ''; } catch {}
+  for (const key of [location.hash.match(/\.([0-9a-f]{16,64})$/)?.[1], stored]) {
+    if (!key) continue;
+    const sum = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+    if ([...new Uint8Array(sum)].map(b => b.toString(16).padStart(2, '0')).join('') !== LOCK) continue;
+    access = key; try { localStorage.setItem(ACCESS, key); } catch {}
+    return true;
+  }
+  return false;
 }
 const B62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 function flip(s = state) {
@@ -261,7 +293,7 @@ function encode(state_) {
 }
 function decode(hash) {
   try {
-    const m = hash.match(/^#k([0-9A-Za-z]{8,6000})$/);
+    const m = hash.match(/^#k([0-9A-Za-z]{8,6000})(\.[0-9a-f]{16,64})?$/);
     if (!m) return null;
     let n = 0n;
     for (const c of m[1]) n = n * 62n + BigInt(B62.indexOf(c));
@@ -312,7 +344,7 @@ let both = false;
 const save = () => { if (!shared) try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
 const snapshot = () => { history_.push(JSON.stringify(state)); if (history_.length > 60) history_.shift(); };
 function change(fn, opts) { snapshot(); fn(); save(); render(opts); }
-const shareUrl = () => location.href.split('#')[0] + '#k' + encode(state);
+const shareUrl = () => location.href.split('#')[0] + '#k' + encode(state) + (access ? '.' + access : '');
 function syncLinks() {
   $('url').value = shareUrl();
   $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(`⚽ הכוחות מוכנים! ${state.names[0]} נגד ${state.names[1]}\n${shareUrl()}`);
@@ -537,8 +569,10 @@ function addOne() {
   pop(); edit(kid.id, true);
 }
 function addMany() {
-  const names = $('bulk').value.split(/[\n,،]+/).map(s => s.trim()).filter(Boolean).slice(0, 60 - state.kids.length);
-  if (!names.length) return toast('כתוב קודם שמות');
+  const typed = $('bulk').value.split(/[\n,،]+/).map(s => s.trim()).filter(Boolean);
+  if (!typed.length) return toast('כתוב קודם שמות');
+  const names = typed.slice(0, 60 - state.kids.length);
+  if (!names.length) return toast('אפשר עד 60 שחקנים');
   const first = !state.kids.length;
   change(() => {
     names.forEach(n => join(newKid(n, smaller())));
@@ -648,7 +682,7 @@ function edit(id, focus) {
     $('sheet').oninput = e => {
       if (e.target.id !== 'kname') return;
       if (!typed) { snapshot(); typed = true; }
-      k.name = e.target.value; save(); render();
+      k.name = cleanText(e.target.value, 16); save(); render();
     };
     $('sheet').onclick = e => {
       const b = e.target.closest('button');
@@ -704,10 +738,13 @@ async function boardImage() {
 async function shareImage() {
   try {
     const file = new File([await boardImage()], 'koxot.png', {type:'image/png'});
-    if (navigator.canShare?.({files:[file]})) return await navigator.share({files:[file]});
+    if (navigator.canShare?.({files:[file]})) {
+      try { return await navigator.share({files:[file]}); }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
     const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('התמונה ירדה למכשיר');
-  } catch (e) { if (e?.name !== 'AbortError') toast('לא הצלחתי ליצור תמונה'); }
+  } catch { toast('לא הצלחתי ליצור תמונה'); }
 }
 
 /* ---------- wiring ---------- */
@@ -739,7 +776,7 @@ $('roster').onclick = e => {
 ['A','B'].forEach((t, i) => {
   const el = $('name'+t); let typed;
   el.onfocus = () => typed = false;
-  el.oninput = () => { if (!typed) { snapshot(); typed = true; } state.names[i] = el.value; save(); syncLinks(); };
+  el.oninput = () => { if (!typed) { snapshot(); typed = true; } state.names[i] = cleanText(el.value, 14); save(); syncLinks(); };
   el.onblur = () => { if (!el.value.trim()) state.names[i] = blank().names[i]; save(); render(); };
 });
 $('size').oninput = e => { state.playerSize = +e.target.value; save(); render(); };
@@ -756,16 +793,18 @@ $('keep').onclick = () => {
   };
   loadMine().kids.length ? ask('יש לך כבר לוח שמור. להחליף אותו?', 'החלף', go) : go();
 };
-addEventListener('hashchange', () => {
-  const next = decode(location.hash);
-  if (!next) return;
-  linked = next; state = structuredClone(next); shared = true; both = false; history_ = []; closeSheet(); render();
-});
+addEventListener('hashchange', () => location.reload());
 
-$('field').innerHTML = fieldSvg();
-$('ball').innerHTML = BALL;
-draggable($('ball'));
-render();
+unlocked().then(ok => {
+  if (!ok) {
+    document.body.innerHTML = '<div class="locked"><b>🔒</b><h2>הקישור הזה כבר לא פעיל</h2><p>צריך לבקש קישור חדש ממי ששלח אותו.</p></div>';
+    return;
+  }
+  $('field').innerHTML = fieldSvg();
+  $('ball').innerHTML = BALL;
+  draggable($('ball'));
+  render();
+});
 </script>
 </body>
 </html>
