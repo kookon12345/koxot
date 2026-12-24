@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; media-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#050914">
@@ -37,7 +37,7 @@ button:active{transform:scale(.95)}
 .btn.danger{color:#ff8aa6;border-color:rgba(255,61,110,.45)}
 .btn.on{background:var(--gold);color:#201800;border-color:var(--gold)}
 .btn:disabled{opacity:.35}
-#pitch{position:relative;aspect-ratio:3/4;width:min(100%,max(270px,calc((100dvh - 251px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*.75)));margin:0 auto;border-radius:22px;overflow:hidden;user-select:none;-webkit-user-select:none;
+#pitch{position:relative;aspect-ratio:3/4;width:min(100%,max(270px,calc((100dvh - 264px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*.75)));margin:0 auto;border-radius:22px;overflow:hidden;user-select:none;-webkit-user-select:none;
   box-shadow:0 24px 50px -16px #000,0 0 0 1px rgba(255,255,255,.14),0 0 44px -8px rgba(80,255,150,.28)}
 #pitch>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
 #pitch.drawing{touch-action:none;cursor:crosshair;outline:3px solid var(--gold)}
@@ -64,9 +64,13 @@ button:active{transform:scale(.95)}
 #both button{padding:0;font-weight:900;font-size:13px}
 #both img{display:block;width:100%;border-radius:12px;margin-top:5px;box-shadow:0 14px 30px -14px #000,0 0 0 1px rgba(255,255,255,.14)}
 .crowded .tok .nm{max-width:60px;font-size:9.5px;padding:0 4px}.crowded .tok .rl{display:none}
-.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
-.tools .btn{padding:9px 2px;display:flex;justify-content:center;align-items:center;gap:5px;font-size:12px}
-.tools i{font-style:normal;font-size:15px}
+.tools{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
+.tools .btn{padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:0;font-size:11.5px}
+.tools i{font-style:normal;font-size:17px;line-height:1.3}
+#recBar{margin-top:10px;background:rgba(255,61,110,.14);border:1px solid rgba(255,61,110,.55);border-radius:16px;padding:10px 12px;font-size:12.5px;font-weight:700}
+#recBar .row{margin-top:8px}
+body.rec .seg,body.rec .tools,body.rec nav,body.rec .banner{display:none!important}
+#sheet canvas,#sheet video{display:block;width:auto;max-width:100%;max-height:52dvh;margin:0 auto 12px;border-radius:16px;background:#000}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:10px}
 .card h3{font-size:15px;font-weight:900;margin-bottom:8px}
 .card p{font-size:12.5px;color:#aab7d4;line-height:1.6}
@@ -126,6 +130,10 @@ nav button.on{color:#fff;background:rgba(255,255,255,.09)}
       <button class="btn" data-act="arrange"><i>🧠</i>מערך</button>
       <button class="btn" id="draw"><i>✏️</i>חצים</button>
       <button class="btn" id="undo"><i>↩️</i>בטל</button>
+      <button class="btn" id="video"><i>🎬</i>סרטון</button>
+    </div>
+    <div id="recBar" hidden><span id="recText"></span>
+      <div class="row"><button class="btn primary grow" id="recDone">✓ צור סרטון</button><button class="btn" id="recUndo">↩️</button><button class="btn danger" id="recCancel">ביטול</button></div>
     </div>
   </main>
 
@@ -493,13 +501,14 @@ const point = e => {
 };
 function draggable(el) {
   const isBall = el.id === 'ball';
-  let start = null, moved = false;
+  let start = null, moved = false, path = null;
   const target = () => isBall ? state.ball : state.kids.find(k => k.id === el.dataset.id);
   el.addEventListener('pointerdown', e => {
     if (drawing || !target()) return;
     e.preventDefault(); el.setPointerCapture(e.pointerId);
     start = {px: e.clientX, py: e.clientY, before: JSON.stringify(state), p: point(e), x: target().x, y: target().y}; moved = false;
     el.classList.remove('move'); el.classList.add('drag'); buzz();
+    path = rec ? {id: isBall ? 'ball' : el.dataset.id, t: performance.now(), pts: [[0, target().x, target().y]]} : null;
   });
   el.addEventListener('pointermove', e => {
     if (!start) return;
@@ -509,15 +518,18 @@ function draggable(el) {
     t.x = clamp(start.x + p.x - start.p.x, isBall ? 4 : 7, isBall ? 96 : 93);
     t.y = clamp(start.y + p.y - start.p.y, isBall ? 3 : 6, isBall ? 97 : 94);
     el.style.left = t.x + '%'; el.style.top = t.y + '%';
+    if (path) path.pts.push([performance.now() - path.t, t.x, t.y]);
   });
   const end = e => {
     if (!start) return;
     el.classList.remove('drag');
-    if (moved) {
+    if (rec) {
+      if (moved && path && rec.moves.length < 40) { rec.moves.push(path); tone(isBall ? 220 : 330); recInfo(); }
+    } else if (moved) {
       history_.push(start.before); save(); tone(isBall ? 220 : 330);
       $('undo').disabled = false; syncLinks();
       if (isBall && state.ball.x > 40 && state.ball.x < 60 && (state.ball.y < 5 || state.ball.y > 95)) { confetti(); whistle(); toast('גוווווול! ⚽🎉'); }
-    } else if (!isBall && e.type === 'pointerup') { pop(); setTimeout(() => edit(el.dataset.id), 30); }
+    } else if (!rec && !isBall && e.type === 'pointerup') { pop(); setTimeout(() => edit(el.dataset.id), 30); }
     start = null;
   };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
@@ -535,6 +547,139 @@ $('pitch').addEventListener('pointerup', e => {
   if (Math.hypot(a[2]-a[0], a[3]-a[1]) > 5 && state.arrows.length < 40) change(() => state.arrows.push(a)); else render();
 });
 $('pitch').addEventListener('pointercancel', () => { arrowFrom = null; render(); });
+
+/* ---------- video ---------- */
+let rec = null;
+function recInfo() {
+  $('recText').textContent = rec.moves.length ? `⏺ מקליט · ${rec.moves.length} תנועות. אפשר להמשיך או ליצור סרטון` : '⏺ מקליט: גרור שחקנים ואת הכדור לפי הסדר';
+}
+function recStart() {
+  if (!state.kids.some(k => k.onPitch)) return toast('קודם מוסיפים שחקנים');
+  if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return toast('הדפדפן הזה לא יודע ליצור סרטון');
+  drawing = false; rec = {before: JSON.stringify(state), moves: []};
+  document.body.classList.add('rec'); $('recBar').hidden = false; recInfo(); render();
+}
+/* the board goes back to how it was before recording */
+function recStop() {
+  const done = rec; rec = null;
+  state = JSON.parse(done.before);
+  document.body.classList.remove('rec'); $('recBar').hidden = true; render({glide:true});
+  return done;
+}
+function recUndo() {
+  const last = rec.moves.pop();
+  if (!last) return;
+  const item = last.id === 'ball' ? state.ball : state.kids.find(k => k.id === last.id);
+  item.x = last.pts[0][1]; item.y = last.pts[0][2];
+  recInfo(); render({glide:true});
+}
+/* where everything is, `t` ms into the video */
+function timeline(moves, together) {
+  const LEAD = 700, GAP = 250, TAIL = 1200;
+  let at = LEAD;
+  const clips = moves.map(m => {
+    const length = Math.max(450, Math.min(4000, m.pts.at(-1)[0]));
+    const clip = {...m, from: together ? LEAD : at, length};
+    at += length + GAP;
+    return clip;
+  });
+  /* in "together" mode, moves of the same player still follow each other */
+  if (together) {
+    const free = {};
+    clips.forEach(c => { c.from = free[c.id] ?? LEAD; free[c.id] = c.from + c.length; });
+  }
+  const total = Math.max(...clips.map(c => c.from + c.length)) + TAIL;
+  const place = (t, spots) => {
+    clips.forEach(c => {
+      if (t < c.from) return;
+      const own = Math.min(1, (t - c.from) / c.length) * c.pts.at(-1)[0];
+      let i = c.pts.findIndex(p => p[0] >= own);
+      if (i < 0) i = c.pts.length - 1;
+      const [t1, x1, y1] = c.pts[Math.max(0, i - 1)], [t2, x2, y2] = c.pts[i];
+      const k = t2 > t1 ? (own - t1) / (t2 - t1) : 1;
+      spots[c.id] = {x: x1 + (x2 - x1) * k, y: y1 + (y2 - y1) * k};
+    });
+    return spots;
+  };
+  return {total, place};
+}
+/* draws the pictures once, then returns a function that paints one frame */
+async function painter(board, canvas) {
+  const W = canvas.width = 720, H = canvas.height = 960, g = canvas.getContext('2d');
+  const people = board.kids.filter(k => k.onPitch);
+  const field = await loadImage(svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 300 400">${fieldSvg()}${arrowsSvg(board.arrows)}</svg>`));
+  const faces = await Promise.all(people.map(k => loadImage(svgUrl(avatar(k, 160)))));
+  const ball = await loadImage(svgUrl(BALL.replace('<svg ', '<svg width="120" height="120" ')));
+  return spots => {
+    g.drawImage(field, 0, 0, W, H);
+    g.font = '900 21px Heebo, Arial'; g.textAlign = 'center'; g.direction = 'rtl'; g.lineJoin = 'round';
+    people.map((k, i) => ({k, face: faces[i], ...(spots[k.id] || k)})).sort((a, b) => a.y - b.y).forEach(({k, face, x, y}) => {
+      const px = x / 100 * W, py = y / 100 * H;
+      g.drawImage(face, px - 36, py - 52, 72, 79.2);
+      g.lineWidth = 5; g.strokeStyle = '#050914'; g.strokeText(nameOf(k), px, py + 46);
+      g.fillStyle = TEAM[k.team].c; g.fillRect(px - 14, py + 52, 28, 4);
+      g.fillStyle = '#fff'; g.fillText(nameOf(k), px, py + 46);
+    });
+    const b = spots.ball || board.ball;
+    g.drawImage(ball, b.x / 100 * W - 26, b.y / 100 * H - 26, 52, 52);
+  };
+}
+const VIDEO_TYPES = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+let making = 0;
+async function makeVideo(board, moves, together) {
+  const job = ++making;
+  openSheet('<h3 style="margin-bottom:10px">🎬 מכין את הסרטון… להשאיר את המסך פתוח</h3><canvas></canvas><button class="btn" style="width:100%" data-stop>ביטול</button>');
+  $('sheet').onclick = e => { if (e.target.closest('[data-stop]')) { making++; closeSheet(); } };
+  try {
+    const canvas = $('sheet').querySelector('canvas'), paint = await painter(board, canvas), line = timeline(moves, together);
+    paint(line.place(0, {}));
+    const type = VIDEO_TYPES.find(t => MediaRecorder.isTypeSupported(t));
+    const stream = canvas.captureStream(30), recorder = new MediaRecorder(stream, {mimeType: type, videoBitsPerSecond: 3e6}), chunks = [];
+    recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
+    const stopped = new Promise(done => recorder.onstop = done);
+    recorder.start();
+    const cancelled = () => job !== making || $('veil').hidden;
+    await new Promise(done => {
+      const begin = performance.now();
+      const step = () => {
+        const t = performance.now() - begin;
+        paint(line.place(t, {}));
+        if (t < line.total && !cancelled()) requestAnimationFrame(step); else done();
+      };
+      step();
+    });
+    recorder.stop(); await stopped; stream.getTracks().forEach(t => t.stop());
+    if (cancelled()) return;
+    const mime = type.split(';')[0];
+    showVideo(new File([new Blob(chunks, {type: mime})], 'koxot.' + mime.split('/')[1], {type: mime}), board, moves, together);
+  } catch {
+    if (job === making) { closeSheet(); toast('לא הצלחתי ליצור סרטון'); }
+  }
+}
+let videoUrl;
+function showVideo(file, board, moves, together) {
+  URL.revokeObjectURL(videoUrl); videoUrl = URL.createObjectURL(file);
+  openSheet(`<video src="${videoUrl}" controls autoplay muted loop playsinline></video>
+    <div class="row"><button class="btn wa" style="width:100%" data-send>📤 שלח את הסרטון</button>
+    <button class="btn grow" data-save>💾 שמור בטלפון</button>
+    <button class="btn grow" data-mode>${together ? '➡️ תנועות אחת־אחת' : '⚡ כולם זזים יחד'}</button>
+    <button class="btn" style="width:100%" data-close>סגור</button></div>`);
+  const save = () => { const a = document.createElement('a'); a.href = videoUrl; a.download = file.name; a.click(); toast('הסרטון ירד למכשיר'); };
+  $('sheet').onclick = async e => {
+    if (e.target.closest('[data-close]')) closeSheet();
+    if (e.target.closest('[data-mode]')) makeVideo(board, moves, !together);
+    if (e.target.closest('[data-save]')) save();
+    if (e.target.closest('[data-send]')) {
+      if (!navigator.canShare?.({files:[file]})) return save();
+      try { await navigator.share({files:[file]}); } catch (err) { if (err.name !== 'AbortError') save(); }
+    }
+  };
+}
+function recFinish() {
+  if (!rec.moves.length) return toast('קודם מזיזים משהו');
+  const board = JSON.parse(rec.before), moves = rec.moves;
+  recStop(); makeVideo(board, moves, false);
+}
 
 /* ---------- players ---------- */
 function newKid(name, team) {
@@ -600,7 +745,11 @@ function formation(team, kind) {
       const parts = Math.ceil(l.length / 5);
       return Array.from({length: parts}, (_, i) => l.slice(Math.round(i * l.length / parts), Math.round((i + 1) * l.length / parts)));
     });
-    all.forEach((row, i) => put(row, all.length === 1 ? 68 : all.length === 2 ? [76, 60][i] : 81 - 23 * i / (all.length - 1)));
+    all.forEach((row, i) => {
+      put(row, all.length === 1 ? 68 : all.length === 2 ? [76, 60][i] : 81 - 23 * i / (all.length - 1));
+      /* lone players zigzag, so a small team is not one straight column */
+      if (row.length === 1 && all.length > 1) row[0].x = [30, 70, 50][i % 3];
+    });
   };
   const sorted = [...list].sort((a, b) => depth[a.role] - depth[b.role]);
   const keeper = sorted[0].role === 'goalkeeper' || list.length >= 4 ? sorted.shift() : null;
@@ -764,6 +913,10 @@ document.addEventListener('click', e => {
 $('draw').onclick = () => { drawing = !drawing; if (drawing) toast('גרור על המגרש כדי לצייר חץ'); render(); };
 $('undo').onclick = () => { if (!history_.length) return; state = JSON.parse(history_.pop()); save(); pop(); render({glide:true}); };
 $('bulkAdd').onclick = addMany;
+$('video').onclick = recStart;
+$('recDone').onclick = recFinish;
+$('recUndo').onclick = recUndo;
+$('recCancel').onclick = () => recStop();
 $('seg').onclick = e => { const h = e.target.dataset.half; if (h) { pop(); showHalf(h === 'both' ? h : +h); } };
 $('both').onclick = e => { const b = e.target.closest('[data-go]'); if (b) { pop(); showHalf(+b.dataset.go); } };
 $('roster').onclick = e => {
