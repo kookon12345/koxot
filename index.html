@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050914">
+<title>לוח כדורגל – עושים כוחות</title>
+<meta name="claude:search" content="A Hebrew soccer team board. Add players, split them into two teams, drag them on a drawn pitch, pick formations, draw tactic arrows and copy a link that carries the lineup. לוח כוחות לכדורגל.">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{--a:#22b8ff;--b:#ff3d6e;--gold:#ffd23f;--lime:#b6ff3b;--line:rgba(255,255,255,.1);--card:rgba(18,28,52,.82)}
+body{font-family:Heebo,system-ui,sans-serif;color:#f4f7ff;background:#050914;min-height:100dvh;
+  background-image:radial-gradient(60% 40% at 0% 0%,rgba(34,184,255,.22),transparent 70%),radial-gradient(60% 40% at 100% 0%,rgba(255,61,110,.2),transparent 70%);background-attachment:fixed}
+button,input,textarea{font:inherit;color:inherit}
+button{border:0;cursor:pointer;background:none}
+button:active{transform:scale(.95)}
+[hidden]{display:none!important}
+.app{max-width:480px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 12px calc(96px + env(safe-area-inset-bottom))}
+.score{display:grid;grid-template-columns:1fr auto 1fr;align-items:stretch;gap:8px;margin-bottom:10px}
+.team{border-radius:16px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:6px;border:1px solid var(--line);min-width:0}
+.team.A{background:linear-gradient(135deg,rgba(34,184,255,.38),rgba(34,184,255,.07))}
+.team.B{background:linear-gradient(225deg,rgba(255,61,110,.38),rgba(255,61,110,.07))}
+.team input{background:none;border:0;outline:0;font-weight:900;font-size:14px;width:100%;min-width:0}
+.team b{font-size:26px;font-weight:900;line-height:1}
+.vs{align-self:center;font-weight:900;color:var(--gold);font-size:13px;font-style:italic}
+.banner{background:linear-gradient(120deg,rgba(255,210,63,.2),rgba(255,210,63,.05));border:1px solid rgba(255,210,63,.45);border-radius:16px;padding:10px 12px;margin-bottom:10px;font-size:13px}
+.banner .row{margin-top:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.08);border:1px solid var(--line);font-weight:700;font-size:13px;transition:transform .1s}
+.btn.grow{flex:1}
+.btn.primary{background:linear-gradient(135deg,#b6ff3b,#2fe58c);color:#04210f;border:0;font-weight:900}
+.btn.wa{background:linear-gradient(135deg,#3ef07c,#17b857);color:#04210f;border:0;font-weight:900}
+.btn.danger{color:#ff8aa6;border-color:rgba(255,61,110,.45)}
+.btn.on{background:var(--gold);color:#201800;border-color:var(--gold)}
+.btn:disabled{opacity:.35}
+#pitch{position:relative;aspect-ratio:3/4;width:min(100%,max(270px,calc((100dvh - 205px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*.75)));margin:0 auto;border-radius:22px;overflow:hidden;user-select:none;-webkit-user-select:none;
+  box-shadow:0 24px 50px -16px #000,0 0 0 1px rgba(255,255,255,.14),0 0 44px -8px rgba(80,255,150,.28)}
+#pitch>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#pitch.drawing{touch-action:none;cursor:crosshair;outline:3px solid var(--gold)}
+#pitch.drawing .tok,#pitch.drawing #ball{pointer-events:none}
+.tok{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;touch-action:none;cursor:grab;z-index:3}
+.tok svg{display:block;overflow:visible;transition:transform .15s}
+.tok .nm{background:rgba(4,8,20,.9);border:1.5px solid var(--c);border-radius:99px;padding:0 7px;font-size:10.5px;font-weight:900;white-space:nowrap;max-width:88px;overflow:hidden;text-overflow:ellipsis;line-height:1.45;margin-top:-2px}
+.tok .rl{position:absolute;bottom:14px;inset-inline-start:calc(50% + 9px);white-space:nowrap;font-size:8px;font-weight:900;background:rgba(4,8,20,.85);border-radius:99px;padding:0 4px;line-height:1.5}
+.tok.drag{z-index:20}.tok.drag svg{transform:scale(1.22) translateY(-5px);filter:drop-shadow(0 12px 8px rgba(0,0,0,.55))}
+.tok.pop{animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:translate(-50%,-50%) scale(.2);opacity:0}}
+.tok.move,#ball.move{transition:left .6s cubic-bezier(.3,1.25,.4,1),top .6s cubic-bezier(.3,1.25,.4,1)}
+#ball{position:absolute;width:7.5%;aspect-ratio:1;transform:translate(-50%,-50%);z-index:5;touch-action:none;cursor:grab;filter:drop-shadow(0 5px 4px rgba(0,0,0,.6))}
+#ball svg{width:100%;height:100%;display:block}
+#empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:8;pointer-events:none}
+#empty div{pointer-events:auto;background:rgba(5,9,20,.88);border:1px solid var(--line);border-radius:22px;padding:18px;text-align:center;width:74%}
+#empty h2{font-size:19px;font-weight:900;margin-bottom:4px}
+#empty p{font-size:12px;color:#aab7d4;margin-bottom:12px}
+#empty .btn{width:100%;margin-top:8px}
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.tools .btn{padding:9px 2px;display:flex;justify-content:center;align-items:center;gap:5px;font-size:12px}
+.tools i{font-style:normal;font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:10px}
+.card h3{font-size:15px;font-weight:900;margin-bottom:8px}
+.card p{font-size:12.5px;color:#aab7d4;line-height:1.6}
+.field{width:100%;background:#070d1d;border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:11px 13px;outline:0;font-weight:700}
+.field:focus{border-color:var(--a)}
+textarea.field{resize:vertical;min-height:88px;margin-bottom:8px}
+.kid{display:flex;align-items:center;gap:10px;padding:8px 10px;margin-bottom:7px;border-radius:16px;background:var(--card);border:1px solid var(--line);border-inline-start:4px solid var(--c);cursor:pointer}
+.kid .t{flex:1;min-width:0;font-weight:900;font-size:14px}
+.kid small{display:block;font-weight:500;color:#9fadcc;font-size:11px}
+nav{position:fixed;bottom:0;inset-inline:0;max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:rgba(5,9,20,.94);backdrop-filter:blur(16px);border-top:1px solid var(--line);z-index:30}
+nav button{font-size:12px;font-weight:700;color:#7f8db0;border-radius:14px;padding:5px}
+nav button span{display:block;font-size:21px}
+nav button.on{color:#fff;background:rgba(255,255,255,.09)}
+.veil{position:fixed;inset:0;background:rgba(2,5,12,.7);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:480px;max-height:86dvh;overflow:auto;background:#101a33;border-radius:26px 26px 0 0;border-top:1px solid rgba(255,255,255,.18);padding:16px 16px calc(20px + env(safe-area-inset-bottom));animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(60px);opacity:0}}
+.lbl{font-size:12px;font-weight:900;color:#aab7d4;margin:13px 0 6px}
+.dot{width:35px;height:35px;border-radius:50%;border:2px solid rgba(255,255,255,.25)}
+.dot.on{border-color:#fff;box-shadow:0 0 0 3px var(--a)}
+.head{display:flex;align-items:center;gap:12px}
+#toast{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:60;background:#fff;color:#0a1124;font-weight:900;font-size:13px;border-radius:99px;padding:9px 18px;box-shadow:0 12px 30px #000a;white-space:nowrap;max-width:92vw;pointer-events:none}
+.conf{position:fixed;top:-14px;width:8px;height:14px;z-index:55;pointer-events:none;animation:fall 1.6s ease-in forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="score">
+    <div class="team A"><input id="nameA" maxlength="14" aria-label="שם הקבוצה הכחולה"><b id="countA">0</b></div>
+    <div class="vs">VS</div>
+    <div class="team B"><input id="nameB" maxlength="14" aria-label="שם הקבוצה האדומה"><b id="countB">0</b></div>
+  </div>
+
+  <div class="banner" id="banner" hidden>
+    <b>👀 אלה הכוחות ששלחו לך</b><br>אפשר לשנות ולמחוק חופשי. הקישור לא משתנה, ובכניסה מחדש הכל חוזר.
+    <div class="row"><button class="btn" id="restore">↺ חזור למקור</button><button class="btn" id="keep">💾 שמור כלוח שלי</button></div>
+  </div>
+
+  <main id="tabPitch">
+    <div id="pitch">
+      <svg id="field" viewBox="0 0 300 400" preserveAspectRatio="none"></svg>
+      <svg id="arrows" viewBox="0 0 300 400" preserveAspectRatio="none" style="z-index:2;pointer-events:none"></svg>
+      <div id="players"></div>
+      <div id="ball"></div>
+      <div id="empty"><div>
+        <h2>המגרש מחכה ⚽</h2><p>מוסיפים את הילדים ומתחילים לעשות כוחות</p>
+        <button class="btn primary" data-act="many">📝 להוסיף הרבה שמות ביחד</button>
+        <button class="btn" data-act="one">＋ שחקן אחד</button>
+      </div></div>
+    </div>
+    <div class="tools">
+      <button class="btn" data-act="one"><i>＋</i>שחקן</button>
+      <button class="btn" data-act="arrange"><i>🧠</i>מערך</button>
+      <button class="btn" id="draw"><i>✏️</i>חצים</button>
+      <button class="btn" id="undo"><i>↩️</i>בטל</button>
+    </div>
+  </main>
+
+  <main id="tabSquad" hidden>
+    <div class="card">
+      <h3>הוספה מהירה</h3>
+      <textarea class="field" id="bulk" placeholder="שם בכל שורה, או עם פסיקים"></textarea>
+      <div class="row"><button class="btn primary grow" id="bulkAdd">הוסף וחלק לשתי הקבוצות</button></div>
+    </div>
+    <div id="roster"></div>
+    <div class="card">
+      <div class="lbl" style="margin-top:0">גודל השחקנים במגרש</div>
+      <input id="size" type="range" min="28" max="52" style="width:100%">
+      <div class="row" style="margin-top:10px">
+        <button class="btn grow" id="sound">🔊 צלילים</button>
+        <button class="btn danger grow" id="clear">🗑️ מחק את כל השחקנים</button>
+      </div>
+    </div>
+  </main>
+
+  <main id="tabShare" hidden>
+    <div class="card">
+      <h3>שלח את הכוחות 🚀</h3>
+      <p>מי שפותח את הקישור רואה את הכוחות בדיוק כמו עכשיו. גם אם הוא מוחק או משנה, הקישור שלך נשאר אותו דבר. אם הוא עושה כוחות חדשים ושולח, נוצר לו קישור משלו.</p>
+      <div class="banner" id="localWarn" hidden style="margin:10px 0 0">⚠️ הקובץ פתוח מהמכשיר, לכן הקישור יעבוד רק אצלך. צריך להעלות אותו לאינטרנט.</div>
+      <div class="lbl">הקישור של הכוחות עכשיו</div>
+      <input class="field" id="url" readonly dir="ltr" style="font-size:11px">
+      <div class="row" style="margin-top:10px">
+        <a class="btn wa" id="wa" target="_blank" rel="noopener" style="width:100%;text-align:center;text-decoration:none">💬 שלח בוואטסאפ</a>
+        <button class="btn grow" id="copy">🔗 העתק קישור</button>
+        <button class="btn grow" id="image">🖼️ תמונה של המגרש</button>
+      </div>
+    </div>
+    <div class="card"><button class="btn" id="fresh" style="width:100%">✨ להתחיל כוחות חדשים מאפס</button></div>
+  </main>
+</div>
+
+<nav>
+  <button data-tab="Pitch" class="on"><span>🏟️</span>מגרש</button>
+  <button data-tab="Squad"><span>👥</span>שחקנים</button>
+  <button data-tab="Share"><span>📤</span>שלח</button>
+</nav>
+<div class="veil" id="veil" hidden><div class="sheet" id="sheet"></div></div>
+<div id="toast" hidden></div>
+
+<script>
+'use strict';
+const KEY = 'soccer_board_v5';
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, Number.isFinite(+v) ? +v : (a + b) / 2));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const ROLES = {striker:['חלוץ','#ff5c5c'], winger:['כנף','#ffb02e'], midfielder:['קשר','#3fe0a0'], defender:['הגנה','#5aa8ff'], goalkeeper:['שוער','#c58bff']};
+const SKIN = ['#fde2c8','#f5cba7','#e0ac69','#c68642','#8d5524','#5c3818'];
+const HAIR = ['#1c1917','#451a03','#92400e','#facc15','#ea580c','#2563eb','#ec4899','#9333ea','#94a3b8'];
+const STYLES = {short:'קצר', curly:'מתולתל', spiky:'ספייקי', ponytail:'קוקו', long:'ארוך', cap:'כובע'};
+const TEAM = {A:{c:'#22b8ff', d:'#0369a1', gk:'#0d9488'}, B:{c:'#ff3d6e', d:'#9f1239', gk:'#7c3aed'}};
+
+/* ---------- state ---------- */
+const blank = () => ({playerSize:34, ball:{x:50, y:50}, names:['ו\' 2', 'קבוצה נגדית'], arrows:[], kids:[]});
+const uid = () => 'k' + Math.random().toString(36).slice(2, 10);
+
+/* every value from a link or from storage is checked before it reaches the page */
+function cleanKid(k) {
+  return {
+    id: typeof k.id === 'string' && /^[\w-]{1,40}$/.test(k.id) ? k.id : uid(),
+    name: String(k.name || '').slice(0, 16),
+    role: Object.hasOwn(ROLES, k.role) ? k.role : 'midfielder',
+    team: k.team === 'B' ? 'B' : 'A',
+    hairColor: HAIR.includes(k.hairColor) ? k.hairColor : HAIR[0],
+    hairStyle: Object.hasOwn(STYLES, k.hairStyle) ? k.hairStyle : 'short',
+    skinColor: SKIN.includes(k.skinColor) ? k.skinColor : SKIN[1],
+    number: Math.round(clamp(k.number || 1, 1, 99)),
+    onPitch: !!k.onPitch,
+    x: clamp(k.x, 7, 93), y: clamp(k.y, 6, 94)
+  };
+}
+function clean(s) {
+  const d = blank();
+  return {
+    playerSize: clamp(s.playerSize || d.playerSize, 28, 52),
+    ball: {x: clamp(s.ball?.x ?? 50, 4, 96), y: clamp(s.ball?.y ?? 50, 3, 97)},
+    names: d.names.map((n, i) => String(s.names?.[i] || n).slice(0, 14)),
+    arrows: (Array.isArray(s.arrows) ? s.arrows : []).slice(0, 40).filter(a => Array.isArray(a) && a.length === 4).map(a => a.map(v => clamp(v, 0, 100))),
+    kids: (Array.isArray(s.kids) ? s.kids : []).slice(0, 60).map(cleanKid)
+  };
+}
+const B62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+function encode(s) {
+  const out = [1], put = (...v) => v.forEach(x => out.push(Math.round(x)));
+  const text = str => {
+    const bytes = [];
+    for (let i = 0; i < str.length; i++) {
+      const c = str.charCodeAt(i);
+      if (c < 128) bytes.push(c);
+      else if (c >= 0x591 && c <= 0x5f4) bytes.push(128 + c - 0x591);
+      else bytes.push(255, c >> 8, c & 255);
+    }
+    put(bytes.length, ...bytes);
+  };
+  const roles = Object.keys(ROLES), styles = Object.keys(STYLES);
+  put(s.playerSize, s.ball.x, s.ball.y); s.names.forEach(text);
+  put(s.arrows.length); s.arrows.forEach(a => put(...a));
+  put(s.kids.length);
+  s.kids.forEach(k => {
+    put((k.team === 'B' ? 128 : 0) + (k.onPitch ? 64 : 0) + roles.indexOf(k.role) * 8 + styles.indexOf(k.hairStyle),
+      SKIN.indexOf(k.skinColor) * 16 + HAIR.indexOf(k.hairColor), k.number, k.x, k.y);
+    text(k.name);
+  });
+  let n = 0n, code = '';
+  out.forEach(b => n = n * 256n + BigInt(b));
+  while (n) { code = B62[Number(n % 62n)] + code; n /= 62n; }
+  return code;
+}
+function decode(hash) {
+  try {
+    const m = hash.match(/^#k([0-9A-Za-z]{8,6000})$/);
+    if (!m) return null;
+    let n = 0n;
+    for (const c of m[1]) n = n * 62n + BigInt(B62.indexOf(c));
+    const bytes = [];
+    while (n) { bytes.unshift(Number(n % 256n)); n /= 256n; }
+    let i = 0;
+    const get = () => { if (i >= bytes.length) throw 0; return bytes[i++]; };
+    const text = () => {
+      const end = get() + i; let str = '';
+      while (i < end) { const c = get(); str += String.fromCharCode(c === 255 ? get() * 256 + get() : c >= 128 ? c - 128 + 0x591 : c); }
+      return str;
+    };
+    if (get() !== 1) return null;
+    const d = {playerSize: get(), ball: {x: get(), y: get()}, names: [text(), text()]};
+    d.arrows = Array.from({length: get()}, () => [get(), get(), get(), get()]);
+    d.kids = Array.from({length: get()}, () => {
+      const f = get(), c = get();
+      return {team: f & 128 ? 'B' : 'A', onPitch: !!(f & 64), role: Object.keys(ROLES)[(f >> 3) & 7], hairStyle: Object.keys(STYLES)[f & 7],
+        skinColor: SKIN[c >> 4], hairColor: HAIR[c & 15], number: get(), x: get(), y: get(), name: text()};
+    });
+    return i === bytes.length ? clean(d) : null;
+  } catch { return null; }
+}
+function loadMine() {
+  try { const raw = localStorage.getItem(KEY); if (raw) return clean(JSON.parse(raw)); } catch {}
+  return blank();
+}
+
+/* A shared link is read-only as far as storage and the address bar go: edits live in memory only,
+   so opening the link again always shows what was sent. */
+let linked = decode(location.hash);
+let shared = !!linked;
+let state = linked || loadMine();
+let history_ = [];
+let drawing = false;
+
+const save = () => { if (!shared) try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
+const snapshot = () => { history_.push(JSON.stringify(state)); if (history_.length > 60) history_.shift(); };
+function change(fn, opts) { snapshot(); fn(); save(); render(opts); }
+const shareUrl = () => location.href.split('#')[0] + '#k' + encode(state);
+
+/* ---------- sound, haptics, fun ---------- */
+let audio, soundOn = true;
+function tone(f, len = .07, vol = .07, type = 'sine', at = 0) {
+  if (!soundOn) return;
+  try {
+    audio ||= new AudioContext(); audio.resume();
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
+    o.type = type; o.frequency.value = f;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len);
+    o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + len);
+  } catch {}
+}
+const pop = () => tone(520);
+const whistle = () => { tone(2100, .12, .05, 'square'); tone(2100, .35, .05, 'square', .16); };
+const buzz = () => navigator.vibrate?.(12);
+let toastTimer;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 2200);
+}
+function confetti() {
+  for (let i = 0; i < 60; i++) {
+    const e = document.createElement('i'); e.className = 'conf';
+    e.style.cssText = `left:${Math.random()*100}vw;background:${['#22b8ff','#ff3d6e','#ffd23f','#b6ff3b','#fff'][i%5]};animation-delay:${Math.random()*.4}s`;
+    document.body.append(e); setTimeout(() => e.remove(), 2200);
+  }
+}
+
+/* ---------- drawing ---------- */
+function fieldSvg() {
+  let stripes = '';
+  for (let i = 0; i < 12; i++) stripes += `<rect x="0" y="${i*400/12}" width="300" height="${400/12+.5}" fill="${i%2 ? '#17803c' : '#1b9145'}"/>`;
+  const net = (y) => `<rect x="120" y="${y}" width="60" height="12" fill="url(#net)" stroke="#fff" stroke-width="1.6"/>`;
+  return `<defs>
+    <pattern id="net" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 0L4 4M4 0L0 4" stroke="#fff" stroke-width=".5" opacity=".7"/></pattern>
+    <radialGradient id="light" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#eaffd0" stop-opacity=".3"/><stop offset="1" stop-color="#eaffd0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="vig" cx="50%" cy="50%" r="72%"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
+  </defs>${stripes}
+  <ellipse cx="20" cy="30" rx="170" ry="170" fill="url(#light)"/><ellipse cx="280" cy="370" rx="170" ry="170" fill="url(#light)"/>
+  <g fill="none" stroke="#fff" stroke-width="1.8" opacity=".85">
+    <rect x="16" y="20" width="268" height="360"/><path d="M16 200H284"/><circle cx="150" cy="200" r="38"/>
+    <rect x="75" y="20" width="150" height="62"/><rect x="115" y="20" width="70" height="22"/><path d="M122 82Q150 104 178 82"/>
+    <rect x="75" y="318" width="150" height="62"/><rect x="115" y="358" width="70" height="22"/><path d="M122 318Q150 296 178 318"/>
+    <path d="M16 30A10 10 0 0 0 26 20M274 20A10 10 0 0 0 284 30M16 370A10 10 0 0 1 26 380M274 380A10 10 0 0 1 284 370"/>
+  </g>
+  <g fill="#fff"><circle cx="150" cy="200" r="3"/><circle cx="150" cy="62" r="2.2"/><circle cx="150" cy="338" r="2.2"/></g>
+  ${net(8)}${net(380)}
+  <rect width="300" height="400" fill="url(#vig)"/>`;
+}
+function arrowsSvg(list) {
+  return list.map(([a, b, c, d]) => {
+    const x1 = a*3, y1 = b*4, x2 = c*3, y2 = d*4, t = Math.atan2(y2-y1, x2-x1);
+    const p = s => `${x2 - 12*Math.cos(t+s)},${y2 - 12*Math.sin(t+s)}`;
+    return `<line x1="${x1}" y1="${y1}" x2="${x2 - 7*Math.cos(t)}" y2="${y2 - 7*Math.sin(t)}" stroke="#ffd23f" stroke-width="3.5" stroke-dasharray="8 6" stroke-linecap="round"/><polygon points="${x2},${y2} ${p(.45)} ${p(-.45)}" fill="#ffd23f"/>`;
+  }).join('');
+}
+function avatar(k, size) {
+  const t = TEAM[k.team], gk = k.role === 'goalkeeper', shirt = gk ? t.gk : t.c, h = k.hairColor, s = k.skinColor, o = '#0b1224';
+  const path = (d, f = h) => `<path d="${d}" fill="${f}"/>`;
+  const dot = (x, y, r, f = h) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`;
+  let back = '', front = path('M15 24Q15 8 30 8Q45 8 45 24Q38 15 30 18Q22 15 15 24Z');
+  if (k.hairStyle === 'long') back = path('M15 22Q9 42 17 46H43Q51 42 45 22Z');
+  if (k.hairStyle === 'ponytail') back = path('M42 17Q57 17 52 38Q45 33 41 26Z') + dot(44, 19, 3, '#ffd23f');
+  if (k.hairStyle === 'curly') { back = dot(16,21,7) + dot(44,21,7); front = dot(19,15,6.5) + dot(27,10,7) + dot(36,11,7) + dot(42,17,6); }
+  if (k.hairStyle === 'spiky') front = path('M15 24L13 13L21 15L24 4L31 12L38 4L40 14L48 12L45 24Q37 15 30 18Q22 15 15 24Z');
+  if (k.hairStyle === 'cap') { back = dot(17,26,4) + dot(43,26,4); front = path('M15 20Q16 7 30 7Q44 7 45 20Z', t.d) + path('M14 19Q32 14 50 21Q48 25 44 24Q30 19 15 22Z', t.d) + dot(30,12,2.5,'#fff'); }
+  const hand = x => dot(x, 52, gk ? 4.8 : 3.4, gk ? '#ffd23f' : s);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size*1.1}" viewBox="0 0 60 66">
+    <ellipse cx="30" cy="62" rx="19" ry="4.5" fill="#000" opacity=".4"/>
+    ${path('M22 52h6v9h-6zM32 52h6v9h-6z', s)}${path('M20 62q0-4 8-3v3zM40 62q0-4-8-3v3z', o)}
+    ${path('M20 49h20l1 8h-9l-2-3-2 3h-9z', o)}
+    <path d="M18 37Q30 32 42 37L50 46L44 51L41 47V52H19V47L16 51L10 46Z" fill="${shirt}" stroke="${o}" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M24 35.500Q30 41 36 35.500" fill="none" stroke="#fff" stroke-width="2"/>
+    <text x="30" y="49.500" text-anchor="middle" font-family="Heebo,Arial" font-size="11" font-weight="900" fill="#fff">${k.number}</text>
+    ${hand(12.500)}${hand(47.500)}${back}
+    ${dot(15,26,3.2,s)}${dot(45,26,3.2,s)}<circle cx="30" cy="24" r="15" fill="${s}" stroke="${o}" stroke-width="1.3"/>${front}
+    <g fill="#f43f5e" opacity=".3">${dot(21,29,2.4,'#f43f5e')}${dot(39,29,2.4,'#f43f5e')}</g>
+    ${dot(24.500,25,2.3,o)}${dot(35.500,25,2.3,o)}${dot(25.300,24.200,.8,'#fff')}${dot(36.300,24.200,.8,'#fff')}
+    <path d="M25 30.500Q30 35.500 35 30.500" fill="none" stroke="${o}" stroke-width="1.7" stroke-linecap="round"/></svg>`;
+}
+const BALL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#fff" stroke="#0b1224" stroke-width="2.5"/>
+  <path d="M32 20L44 29L39 43H25L20 29Z" fill="#0b1224"/><path d="M32 20V4M44 29L59 23M39 43L49 56M25 43L15 56M20 29L5 23" stroke="#0b1224" stroke-width="2.5"/>
+  <path d="M24 5Q32 14 40 5ZM60 22Q50 28 61 39ZM5 22Q15 28 3 39ZM22 59Q32 49 42 59Z" fill="#0b1224"/></svg>`;
+
+/* ---------- render ---------- */
+const nameOf = k => k.name.trim() || '#' + k.number;
+function render(opts = {}) {
+  ['A','B'].forEach((t, i) => {
+    if (document.activeElement !== $('name'+t)) $('name'+t).value = state.names[i];
+    $('count'+t).textContent = state.kids.filter(k => k.team === t && k.onPitch).length;
+  });
+  $('banner').hidden = !shared;
+  $('undo').disabled = !history_.length;
+  $('draw').classList.toggle('on', drawing);
+  $('pitch').classList.toggle('drawing', drawing);
+  $('arrows').innerHTML = arrowsSvg(state.arrows);
+  $('empty').hidden = state.kids.length > 0;
+
+  const layer = $('players');
+  const old = new Map([...layer.children].map(e => [e.dataset.id, e]));
+  state.kids.filter(k => k.onPitch).forEach(k => {
+    let el = old.get(k.id);
+    if (el) old.delete(k.id);
+    else { el = document.createElement('div'); el.dataset.id = k.id; el.className = 'tok pop'; el.addEventListener('animationend', () => el.classList.remove('pop')); draggable(el); layer.append(el); }
+    el.classList.toggle('move', !!opts.glide);
+    el.style.left = k.x + '%'; el.style.top = k.y + '%';
+    el.style.setProperty('--c', TEAM[k.team].c);
+    el.innerHTML = `${avatar(k, state.playerSize)}<div class="nm">${esc(nameOf(k))}</div><div class="rl" style="color:${ROLES[k.role][1]}">${ROLES[k.role][0]}</div>`;
+  });
+  old.forEach(e => e.remove());
+
+  $('ball').classList.toggle('move', !!opts.glide);
+  $('ball').style.left = state.ball.x + '%'; $('ball').style.top = state.ball.y + '%';
+  $('size').value = state.playerSize;
+
+  $('roster').innerHTML = ['A','B'].map((t, i) => {
+    const list = state.kids.filter(k => k.team === t);
+    if (!list.length) return '';
+    return `<div class="lbl" style="color:${TEAM[t].c}">${esc(state.names[i])} · ${list.length}</div>` + list.map(k =>
+      `<div class="kid" data-id="${k.id}" style="--c:${TEAM[t].c}">${avatar(k, 34)}
+        <div class="t">${esc(nameOf(k))}<small>${ROLES[k.role][0]}${k.onPitch ? '' : ' · בספסל'}</small></div>
+        <button class="btn" data-swap>⇄ העבר</button></div>`).join('');
+  }).join('');
+
+  $('url').value = shareUrl();
+  $('localWarn').hidden = location.protocol === 'https:';
+  $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(`⚽ הכוחות מוכנים! ${state.names[0]} נגד ${state.names[1]}\n${shareUrl()}`);
+}
+
+/* ---------- dragging ---------- */
+const point = e => {
+  const r = $('pitch').getBoundingClientRect();
+  return {x: (e.clientX - r.left) / r.width * 100, y: (e.clientY - r.top) / r.height * 100};
+};
+function draggable(el) {
+  const isBall = el.id === 'ball';
+  let start = null, moved = false;
+  const target = () => isBall ? state.ball : state.kids.find(k => k.id === el.dataset.id);
+  el.addEventListener('pointerdown', e => {
+    if (drawing || !target()) return;
+    e.preventDefault(); el.setPointerCapture(e.pointerId);
+    start = {px: e.clientX, py: e.clientY, before: JSON.stringify(state), p: point(e), x: target().x, y: target().y}; moved = false;
+    el.classList.remove('move'); el.classList.add('drag'); buzz();
+  });
+  el.addEventListener('pointermove', e => {
+    if (!start) return;
+    if (!moved && Math.hypot(e.clientX - start.px, e.clientY - start.py) < 6) return;
+    moved = true;
+    const p = point(e), t = target();
+    t.x = clamp(start.x + p.x - start.p.x, isBall ? 4 : 7, isBall ? 96 : 93);
+    t.y = clamp(start.y + p.y - start.p.y, isBall ? 3 : 6, isBall ? 97 : 94);
+    el.style.left = t.x + '%'; el.style.top = t.y + '%';
+  });
+  const end = e => {
+    if (!start) return;
+    el.classList.remove('drag');
+    if (moved) {
+      history_.push(start.before); save(); tone(isBall ? 220 : 330);
+      $('undo').disabled = false; $('url').value = shareUrl();
+      if (isBall && state.ball.x > 40 && state.ball.x < 60 && (state.ball.y < 5 || state.ball.y > 95)) { confetti(); whistle(); toast('גוווווול! ⚽🎉'); }
+    } else if (!isBall && e.type === 'pointerup') { pop(); setTimeout(() => edit(el.dataset.id), 30); }
+    start = null;
+  };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+let arrowFrom = null;
+$('pitch').addEventListener('pointerdown', e => {
+  if (!drawing) return;
+  e.preventDefault(); $('pitch').setPointerCapture(e.pointerId); arrowFrom = point(e);
+});
+const arrowTo = e => { const p = point(e); return [arrowFrom.x, arrowFrom.y, clamp(p.x, 0, 100), clamp(p.y, 0, 100)]; };
+$('pitch').addEventListener('pointermove', e => { if (arrowFrom) $('arrows').innerHTML = arrowsSvg([...state.arrows, arrowTo(e)]); });
+$('pitch').addEventListener('pointerup', e => {
+  if (!arrowFrom) return;
+  const a = arrowTo(e); arrowFrom = null;
+  if (Math.hypot(a[2]-a[0], a[3]-a[1]) > 5 && state.arrows.length < 40) change(() => state.arrows.push(a)); else render();
+});
+$('pitch').addEventListener('pointercancel', () => { arrowFrom = null; render(); });
+
+/* ---------- players ---------- */
+function newKid(name, team) {
+  const mates = state.kids.filter(k => k.team === team);
+  const used = new Set(mates.map(k => k.number));
+  let number = 1; while (used.has(number)) number++;
+  const r = n => Math.floor(Math.random() * n);
+  return cleanKid({id: uid(), name, team, number, role: 'midfielder', onPitch: true,
+    skinColor: SKIN[r(4)], hairColor: HAIR[r(4)], hairStyle: Object.keys(STYLES)[r(4)], x: 50, y: 50});
+}
+const smaller = () => state.kids.filter(k => k.team === 'A').length <= state.kids.filter(k => k.team === 'B').length ? 'A' : 'B';
+/* first free spot on the team's own half */
+function place(kid) {
+  const spots = [];
+  for (const y of [57, 69, 80, 92]) for (const x of [50, 27, 73, 12, 88]) spots.push({x, y: kid.team === 'A' ? y : 100 - y});
+  const taken = state.kids.filter(k => k !== kid && k.onPitch);
+  const gap = s => Math.min(999, ...taken.map(k => Math.hypot(k.x - s.x, (k.y - s.y) * 1.33)));
+  const spot = spots.find(s => gap(s) > 15) || spots.sort((a, b) => gap(b) - gap(a))[0];
+  kid.x = spot.x; kid.y = spot.y;
+}
+function addOne() {
+  if (state.kids.length >= 60) return toast('אפשר עד 60 שחקנים');
+  const kid = newKid('', smaller());
+  change(() => { place(kid); state.kids.push(kid); });
+  pop(); edit(kid.id, true);
+}
+function addMany() {
+  const names = $('bulk').value.split(/[\n,،]+/).map(s => s.trim()).filter(Boolean).slice(0, 60 - state.kids.length);
+  if (!names.length) return toast('כתוב קודם שמות');
+  change(() => {
+    names.forEach(n => { const k = newKid(n, smaller()); place(k); state.kids.push(k); });
+    ['A','B'].forEach(t => formation(t, 'balanced'));
+  });
+  $('bulk').value = ''; tab('Pitch'); whistle(); toast(`נוספו ${names.length} שחקנים 🔥`);
+}
+
+/* ---------- formations ---------- */
+function formation(team, kind) {
+  const list = state.kids.filter(k => k.team === team && k.onPitch);
+  if (!list.length) return;
+  const depth = {goalkeeper:0, defender:1, midfielder:2, winger:3, striker:4};
+  const put = (players, y) => players.forEach((p, i) => {
+    p.x = players.length === 1 ? 50 : 13 + 74 * i / (players.length - 1);
+    if (players.length === 2) p.x = 30 + 40 * i;
+    const stagger = players.length > 4 ? (i % 2 ? 4 : -4) : 0;
+    p.y = team === 'A' ? y + stagger : 100 - y - stagger;
+  });
+  const sorted = [...list].sort((a, b) => depth[a.role] - depth[b.role]);
+  const keeper = sorted[0].role === 'goalkeeper' || list.length >= 4 ? sorted.shift() : null;
+  if (keeper) put([keeper], 92);
+  if (kind === 'roles') {
+    const rows = {defender:80, midfielder:69, winger:63, striker:57};
+    Object.entries(rows).forEach(([role, y]) => put(sorted.filter(p => p.role === role || (role === 'defender' && p.role === 'goalkeeper')), y));
+    return;
+  }
+  const n = sorted.length;
+  const share = {balanced:[.4, .35], attack:[.25, .3], defense:[.5, .35]}[kind];
+  const d = Math.round(n * share[0]), m = Math.round(n * share[1]);
+  put(sorted.slice(0, d), 80); put(sorted.slice(d, d + m), 68.5); put(sorted.slice(d + m), 57);
+}
+function arrangeSheet() {
+  if (!state.kids.some(k => k.onPitch)) return toast('קודם מוסיפים שחקנים');
+  openSheet(`<div class="card" style="margin:0;border:0;background:none;padding:0"><h3>איזה מערך?</h3></div>
+    <div class="row">${[['balanced','⚖️ מאוזן'],['attack','🔥 התקפי'],['defense','🛡️ הגנתי'],['roles','🎯 לפי תפקידים']]
+      .map(([id, label]) => `<button class="btn grow" data-form="${id}">${label}</button>`).join('')}</div>
+    <div class="row" style="margin-top:12px"><button class="btn danger grow" data-wipe ${state.arrows.length ? '' : 'disabled'}>מחק חצים</button></div>`);
+  $('sheet').onclick = e => {
+    const f = e.target.closest('[data-form]');
+    if (f) { closeSheet(); change(() => { formation('A', f.dataset.form); formation('B', f.dataset.form); state.ball = {x:50, y:50}; }, {glide:true}); whistle(); confetti(); }
+    if (e.target.closest('[data-wipe]')) { closeSheet(); change(() => state.arrows = []); }
+  };
+}
+
+/* ---------- sheets ---------- */
+function openSheet(html) { $('sheet').innerHTML = html; $('sheet').onclick = null; $('sheet').oninput = null; $('veil').hidden = false; }
+function closeSheet() { $('veil').hidden = true; }
+$('veil').addEventListener('click', e => { if (e.target === $('veil')) closeSheet(); });
+function ask(text, yes, fn) {
+  openSheet(`<h3 style="margin-bottom:14px">${esc(text)}</h3><div class="row"><button class="btn grow" data-no>ביטול</button><button class="btn primary grow" data-yes>${esc(yes)}</button></div>`);
+  $('sheet').onclick = e => {
+    if (e.target.closest('[data-no]')) closeSheet();
+    if (e.target.closest('[data-yes]')) { closeSheet(); fn(); }
+  };
+}
+function edit(id, focus) {
+  const k = state.kids.find(k => k.id === id);
+  if (!k) return;
+  const pick = (field, value, label, cls = 'btn grow', style = '') =>
+    `<button class="${cls}${k[field] === value ? ' on' : ''}" data-f="${field}" data-v="${value}" style="${style}">${label}</button>`;
+  const draw = () => {
+    openSheet(`<div class="head"><div id="prev">${avatar(k, 58)}</div>
+        <input class="field" id="kname" maxlength="16" placeholder="איך קוראים לשחקן?" value="${esc(k.name)}"></div>
+      <div class="lbl">קבוצה</div><div class="row">${pick('team','A',esc(state.names[0]))}${pick('team','B',esc(state.names[1]))}</div>
+      <div class="lbl">תפקיד</div><div class="row">${Object.entries(ROLES).map(([v, r]) => pick('role', v, r[0])).join('')}</div>
+      <div class="lbl">תסרוקת</div><div class="row">${Object.entries(STYLES).map(([v, l]) => pick('hairStyle', v, l)).join('')}</div>
+      <div class="lbl">צבע שיער</div><div class="row">${HAIR.map(c => pick('hairColor', c, '', 'dot', 'background:'+c)).join('')}</div>
+      <div class="lbl">צבע עור</div><div class="row">${SKIN.map(c => pick('skinColor', c, '', 'dot', 'background:'+c)).join('')}</div>
+      <div class="lbl">מספר חולצה</div><div class="row" style="align-items:center"><button class="btn" data-num="-1">−</button><b style="width:36px;text-align:center">${k.number}</b><button class="btn" data-num="1">＋</button></div>
+      <div class="row" style="margin-top:16px"><button class="btn primary" style="width:100%" data-done>✓ סיימתי</button>
+        <button class="btn grow" data-bench>${k.onPitch ? '🪑 לספסל' : '🏃 למגרש'}</button><button class="btn danger grow" data-del>🗑️ מחק</button></div>`);
+    let typed = false;
+    $('sheet').oninput = e => {
+      if (e.target.id !== 'kname') return;
+      if (!typed) { snapshot(); typed = true; }
+      k.name = e.target.value; save(); render();
+    };
+    $('sheet').onclick = e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      pop();
+      if (b.dataset.done !== undefined) return closeSheet();
+      if (b.dataset.del !== undefined) { closeSheet(); change(() => state.kids = state.kids.filter(x => x !== k)); return toast('נמחק. אפשר לבטל ב-↩️'); }
+      change(() => {
+        if (b.dataset.f) { const moved = b.dataset.f === 'team' && k.team !== b.dataset.v; k[b.dataset.f] = b.dataset.v; if (moved && k.onPitch) place(k); }
+        if (b.dataset.num) k.number = clamp(k.number + +b.dataset.num, 1, 99);
+        if (b.dataset.bench !== undefined) { k.onPitch = !k.onPitch; if (k.onPitch) place(k); }
+      });
+      const y = $('sheet').scrollTop; draw(); $('sheet').scrollTop = y;
+    };
+  };
+  draw();
+  if (focus) $('kname').focus();
+}
+
+/* ---------- sharing ---------- */
+async function copy() {
+  try { await navigator.clipboard.writeText(shareUrl()); }
+  catch { $('url').select(); if (!document.execCommand('copy')) return toast('סמן את הקישור והעתק ידנית'); }
+  toast('הקישור הועתק 🔗');
+}
+function boardImage() {
+  const W = 900, H = 1200;
+  let people = state.kids.filter(k => k.onPitch).map(k => {
+    const s = state.playerSize * .9, x = k.x * 3, y = k.y * 4;
+    return `<g transform="translate(${x - s/2} ${y - s*.7})">${avatar(k, s)}</g>
+      <text x="${x}" y="${y + s*.6}" text-anchor="middle" direction="rtl" font-family="Heebo,Arial" font-size="9.5" font-weight="900" fill="#fff" stroke="#050914" stroke-width="3" paint-order="stroke">${esc(nameOf(k))}</text>`;
+  }).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 300 400">${fieldSvg()}${arrowsSvg(state.arrows)}${people}
+    <g transform="translate(${state.ball.x*3 - 11} ${state.ball.y*4 - 11})">${BALL.replace('<svg ', '<svg width="22" height="22" ')}</g></svg>`;
+  return new Promise((done, fail) => {
+    const img = new Image();
+    img.onload = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(img, 0, 0, W, H); c.toBlob(b => b ? done(b) : fail(), 'image/png'); };
+    img.onerror = fail;
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  });
+}
+async function shareImage() {
+  try {
+    const file = new File([await boardImage()], 'koxot.png', {type:'image/png'});
+    if (navigator.canShare?.({files:[file]})) return await navigator.share({files:[file]});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('התמונה ירדה למכשיר');
+  } catch (e) { if (e?.name !== 'AbortError') toast('לא הצלחתי ליצור תמונה'); }
+}
+
+/* ---------- wiring ---------- */
+function tab(name) {
+  ['Pitch','Squad','Share'].forEach(t => $('tab'+t).hidden = t !== name);
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  if (name !== 'Pitch') drawing = false;
+  render(); scrollTo(0, 0);
+}
+document.querySelector('nav').onclick = e => { const b = e.target.closest('button'); if (b) { pop(); tab(b.dataset.tab); } };
+document.addEventListener('click', e => {
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act === 'one') addOne();
+  if (act === 'arrange') arrangeSheet();
+  if (act === 'many') { tab('Squad'); $('bulk').focus(); }
+});
+$('draw').onclick = () => { drawing = !drawing; if (drawing) toast('גרור על המגרש כדי לצייר חץ'); render(); };
+$('undo').onclick = () => { if (!history_.length) return; state = JSON.parse(history_.pop()); save(); pop(); render({glide:true}); };
+$('bulkAdd').onclick = addMany;
+$('roster').onclick = e => {
+  const card = e.target.closest('.kid');
+  if (!card) return;
+  const k = state.kids.find(k => k.id === card.dataset.id);
+  if (e.target.closest('[data-swap]')) { change(() => { k.team = k.team === 'A' ? 'B' : 'A'; if (k.onPitch) place(k); }); pop(); }
+  else edit(k.id);
+};
+['A','B'].forEach((t, i) => {
+  const el = $('name'+t); let typed;
+  el.onfocus = () => typed = false;
+  el.oninput = () => { if (!typed) { snapshot(); typed = true; } state.names[i] = el.value; save(); $('url').value = shareUrl(); };
+  el.onblur = () => { if (!el.value.trim()) state.names[i] = blank().names[i]; save(); render(); };
+});
+$('size').oninput = e => { state.playerSize = +e.target.value; save(); render(); };
+$('sound').onclick = () => { soundOn = !soundOn; $('sound').textContent = soundOn ? '🔊 צלילים' : '🔇 בלי צלילים'; };
+$('clear').onclick = () => state.kids.length && ask('למחוק את כל השחקנים?', 'כן, מחק', () => { change(() => { state.kids = []; state.arrows = []; state.ball = {x:50, y:50}; }); tab('Pitch'); });
+$('fresh').onclick = () => ask('להתחיל כוחות חדשים?', 'יאללה', () => { change(() => state = blank()); tab('Pitch'); });
+$('copy').onclick = copy;
+$('image').onclick = shareImage;
+$('restore').onclick = () => { change(() => state = structuredClone(linked), {glide:true}); toast('חזר למה ששלחו לך'); };
+$('keep').onclick = () => {
+  const go = () => {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { return toast('הדפדפן לא מאפשר לשמור'); }
+    shared = false; render(); toast('נשמר 💾');
+  };
+  loadMine().kids.length ? ask('יש לך כבר לוח שמור. להחליף אותו?', 'החלף', go) : go();
+};
+addEventListener('hashchange', () => {
+  const next = decode(location.hash);
+  if (!next) return;
+  linked = next; state = structuredClone(next); shared = true; history_ = []; closeSheet(); render();
+});
+
+$('field').innerHTML = fieldSvg();
+$('ball').innerHTML = BALL;
+draggable($('ball'));
+render();
+</script>
+</body>
+</html>
